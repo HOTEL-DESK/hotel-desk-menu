@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Order Menu</title>
+<link href="https://fonts.googleapis.com/css2?family=Mukta+Malar:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: the shop's own counter screen, handed to the customer
+   IDEA: Hotel Desk Cafe order screen — Tamil tiles, total, Cash or UPI
+   PICTURE: the tile grid itself; the pay bar at the bottom
+   COLOUR and TYPE: soft sage ground, green accents like the app; Mukta Malar
+   LAYOUT: one phone column, sticky pay bar */
+:root{color-scheme:light dark;--bg:light-dark(#f3f4ee,#121410);--ink:light-dark(#1a1c18,#eef0e8);--mut:light-dark(#5d6158,#a9ada3);--line:light-dark(#c9cec2,#3a3f36);--tile:light-dark(#f8f9f4,#1c1f1a);--sel:light-dark(#d3ead9,#1f3a28);--accent:#1e6b47;--upi:#1d7a48;--band:light-dark(#d3e8db,#1f3328)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Mukta Malar",system-ui,sans-serif;overflow-x:clip}
+header{padding:18px max(5vw,16px) 8px}
+header h1{font-size:32px;line-height:1.05;margin:0;font-weight:800;text-wrap:balance}
+header p{margin:2px 0 0;font-weight:600;font-size:17px}
+.band{background:var(--band);padding:10px max(5vw,16px);font-weight:600}
+main{max-width:640px;margin:0 auto;padding:4px max(5vw,16px) 150px}
+h2{font-size:20px;margin:18px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(min-width:560px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tile{position:relative;border:1.5px solid var(--line);background:var(--tile);color:var(--ink);border-radius:16px;min-height:104px;padding:8px 6px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;box-shadow:0 1px 2px #0002}
+.tile.on{background:var(--sel);border:2px solid var(--accent)}
+.tile .ta{font-size:22px;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile .en{font-size:14px;color:var(--mut)}
+.tile .pr{font-size:18px;font-weight:700;margin-top:2px}
+.q{position:absolute;top:-8px;right:-6px;background:#b3261e;color:#fff;border-radius:99px;min-width:28px;height:28px;display:grid;place-items:center;font-weight:800}
+.minus{position:absolute;top:-8px;left:-6px;width:30px;height:30px;border-radius:99px;border:0;background:var(--ink);color:var(--bg);font:800 20px/1 inherit;font-family:inherit;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{background:var(--tile);border:1px solid var(--line);border-radius:99px;padding:3px 12px;font-size:15px}
+label{display:block;font-size:14px;font-weight:600;margin-top:10px}
+input,textarea{font:inherit;font-size:16px;width:100%;padding:9px 11px;min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--tile);color:var(--ink)}
+input:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--tile);box-shadow:0 -2px 10px #0002;padding:12px max(5vw,16px) calc(12px + env(safe-area-inset-bottom))}
+.bar .in{max-width:640px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.tot{margin-right:auto;line-height:1.1}.tot b{font-size:34px;font-weight:800;display:block;white-space:nowrap}.tot span{font-weight:600}
+.pay{display:inline-grid;place-items:center;min-height:56px;min-width:96px;padding:0 18px;border-radius:99px;font-weight:800;font-size:19px;text-decoration:none;white-space:nowrap;border:0;cursor:pointer;font-family:inherit}
+.cash{background:var(--band);color:var(--ink)}.upi{background:var(--upi);color:#fff}
+.pay[aria-disabled=true]{opacity:.35;pointer-events:none}
+.sheet{position:fixed;inset:0;background:#0008;display:grid;place-items:end center;z-index:9}
+.sheet[hidden]{display:none}
+.box{background:var(--bg);width:min(640px,100%);border-radius:20px 20px 0 0;padding:20px max(5vw,16px) calc(20px + env(safe-area-inset-bottom));text-align:center}
+.box h3{font-size:24px;margin:0 0 6px}
+.box .amt{font-size:40px;font-weight:800;line-height:1.1}
+.box .step{display:flex;gap:10px;align-items:center;text-align:left;margin:12px 0;font-weight:600}
+.box .step i{flex:none;width:30px;height:30px;border-radius:99px;background:var(--accent);color:#fff;display:grid;place-items:center;font-style:normal;font-weight:800}
+.wide{display:flex;width:100%;margin-top:8px}
+.ghost{background:none;border:0;color:var(--mut);font:inherit;margin-top:10px;cursor:pointer;min-height:44px}
+.msg{padding:40px 0;text-align:center;color:var(--mut)}
+.note{color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<header><h1 id="shop">Menu</h1><p id="where">Loading the menu…</p></header>
+<div class="band" id="band" hidden>Tap items to add · then press Cash or UPI</div>
+<main>
+  <div id="list"></div>
+  <div class="chips" id="chips"></div>
+  <div id="form" hidden>
+    <div id="tableBox" hidden><label for="tbl">Your table number</label><input id="tbl" type="number" inputmode="numeric" min="1" max="40"></div>
+    <label for="cname">Your name (optional)</label><input id="cname" maxlength="40" autocomplete="name">
+    <div id="addrBox" hidden><label for="cphone">Your phone</label><input id="cphone" type="tel" maxlength="15" autocomplete="tel"><label for="addr">Delivery address (leave empty to pick up)</label><textarea id="addr" rows="2" maxlength="160"></textarea></div>
+  </div>
+</main>
+<div class="bar" id="bar" hidden><div class="in">
+  <div class="tot"><b id="tot">₹0</b><span id="cnt">0 items</span></div>
+  <a class="pay cash" id="cash" href="#" aria-disabled="true">Cash</a>
+  <button class="pay upi" id="upi" type="button" aria-disabled="true">UPI</button>
+</div></div>
+<div class="sheet" id="sheet" hidden><div class="box">
+  <h3>Pay by UPI</h3>
+  <div class="amt" id="uAmt">₹0</div>
+  <div class="step"><i>1</i><span id="uTxt">Pay with GPay, PhonePe or Paytm</span></div>
+  <a class="pay upi wide" id="uPay" href="#">Pay now</a>
+  <div class="step"><i>2</i><span>After paying, send the order to the shop</span></div>
+  <a class="pay cash wide" id="uSend" href="#">Send order on WhatsApp</a>
+  <button class="ghost" type="button" id="uClose">Back to menu</button>
+</div></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rs=n=>'₹'+Math.round(+n||0).toLocaleString('en-IN');
+const clean=s=>String(s||'').replace(/[|\n\r]/g,' ').trim();
+const A='abcdefghijklmnopqrstuvwxyz234567';
+let D=null,qty={};
+
+function b32(s){const out=[];let v=0,b=0;for(const ch of s){const i=A.indexOf(ch);if(i<0)continue;v=((v<<5)|i)&0xffff;b+=5;if(b>=8){b-=8;out.push((v>>b)&255)}}return new Uint8Array(out)}
+async function inflate(u8){const st=new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return new TextDecoder().decode(await new Response(st).arrayBuffer())}
+function fail(t){$('#where').textContent='';$('#list').innerHTML=`<p class="msg">${esc(t)}</p>`;$('#form').hidden=true;$('#bar').hidden=true;$('#band').hidden=true}
+
+async function load(){
+ const h=decodeURIComponent(location.hash.slice(1));
+ if(h.startsWith('m-')){fail('This QR code is old. Please ask the shop for the new QR.');return}
+ if(!h.startsWith('q-')){fail('Scan the QR code at the shop to see the menu.');return}
+ try{
+  if(!('DecompressionStream' in window))throw new Error('old');
+  const a=JSON.parse(await inflate(b32(h.slice(2))));
+  D={phone:String(a[0]),table:String(a[1]),shop:String(a[2]),cafe:!!a[3],items:(a[4]||[]).map(r=>({id:String(r[0]),ta:String(r[1]),en:String(r[2]),price:+r[3]||0,cat:String(r[4]||'')})),upi:String(a[5]||'')};
+ }catch(e){fail(e.message==='old'?'Please update your phone browser to open this menu.':'This QR code could not be read. Please ask the shop.');return}
+ qty={};
+ $('#shop').textContent=D.shop;document.title=D.shop+' · Menu';
+ const t=D.table;
+ $('#where').textContent=t==='P'?'Parcel order':(t==='0'?(D.cafe?'Order at the counter':'Order from your table'):'Table '+t);
+ $('#tableBox').hidden=!(t==='0'&&!D.cafe);
+ $('#addrBox').hidden=t!=='P';
+ const cats=[...new Set(D.items.map(i=>i.cat))];
+ $('#list').innerHTML=D.items.length?cats.map(c=>`${c?`<h2>${esc(c)}</h2>`:''}<div class="grid">`+D.items.map((m,i)=>m.cat!==c?'':`<div style="position:relative"><button type="button" class="tile" id="t${i}" data-a="${i}" aria-label="Add ${esc(m.en)}"><span class="ta">${esc(m.ta)}</span><span class="en">${esc(m.en)}</span><span class="pr">${rs(m.price)}</span></button><span class="q" id="q${i}" hidden></span><button type="button" class="minus" id="d${i}" data-d="${i}" aria-label="Remove one ${esc(m.en)}" hidden>−</button></div>`).join('')+'</div>').join(''):'<p class="msg">No items on the menu right now.</p>';
+ $('#form').hidden=false;$('#bar').hidden=false;$('#band').hidden=false;
+ update();
+}
+function order(pay){
+ let total=0,count=0;const lines=[],codes=[];
+ D.items.forEach((m,i)=>{const q=qty[i]||0;if(q>0){total+=q*m.price;count+=q;lines.push(`${q} x ${m.en} (${m.ta})  ${rs(q*m.price)}`);codes.push(m.id+'*'+q)}});
+ let table=D.table;
+ if(table==='0'&&!D.cafe){const n=parseInt($('#tbl').value,10);table=n>0?String(n):''}
+ const name=clean($('#cname').value),phone=table==='P'?clean($('#cphone').value):'',addr=table==='P'?clean($('#addr').value):'';
+ const where=table==='P'?(addr?'Parcel – delivery':'Parcel – pickup'):(table==='0'?'Counter':'Table '+table);
+ const payLine=pay==='UPI'?'Payment: UPI (paid now)':'Payment: Cash at counter';
+ const msg=[`New order – ${D.shop}`,where,...lines,`Total ${rs(total)}`,payLine,name?'Name: '+name:'',phone?'Phone: '+phone:'',addr?'Address: '+addr:'',`HD1|${table}|${codes.join(',')}|${name}|${phone}|${addr}|${pay}`].filter(Boolean).join('\n');
+ return{total,count,table,ok:codes.length>0&&table!=='',wa:`https://wa.me/${encodeURIComponent(D.phone)}?text=${encodeURIComponent(msg)}`};
+}
+function update(){
+ if(!D)return;
+ D.items.forEach((m,i)=>{const q=qty[i]||0,b=$('#q'+i);if(!b)return;b.hidden=!q;b.textContent=q;$('#d'+i).hidden=!q;$('#t'+i).classList.toggle('on',q>0)});
+ const o=order('Cash');
+ $('#tot').textContent=rs(o.total);$('#cnt').textContent=o.count+(o.count===1?' item':' items');
+ $('#chips').innerHTML=D.items.map((m,i)=>qty[i]?`<span class="chip">${qty[i]} × ${esc(m.en)}</span>`:'').join('');
+ const c=$('#cash');c.href=o.ok?o.wa:'#';c.setAttribute('aria-disabled',o.ok?'false':'true');
+ $('#upi').setAttribute('aria-disabled',o.ok?'false':'true');
+ c.textContent=o.count&&o.table===''?'Table no.?':'Cash';
+}
+function openUpi(){
+ const o=order('UPI');if(!o.ok)return;
+ $('#uAmt').textContent=rs(o.total);
+ $('#uSend').href=o.wa;
+ if(D.upi){$('#uPay').hidden=false;$('#uPay').href=`upi://pay?pa=${encodeURIComponent(D.upi)}&pn=${encodeURIComponent(D.shop)}&am=${o.total}&cu=INR&tn=${encodeURIComponent('Order '+D.shop)}`;$('#uTxt').textContent='Pay with GPay, PhonePe or Paytm to '+D.upi}
+ else{$('#uPay').hidden=true;$('#uTxt').textContent='Scan the shop’s UPI QR at the counter and pay'}
+ $('#sheet').hidden=false;
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button,a');if(!b)return;
+ if(b.dataset.a!==undefined){qty[b.dataset.a]=(qty[b.dataset.a]||0)+1;update()}
+ else if(b.dataset.d!==undefined){qty[b.dataset.d]=Math.max(0,(qty[b.dataset.d]||0)-1);update()}
+ else if(b.id==='upi')openUpi();
+ else if(b.id==='uClose'||e.target.id==='sheet')$('#sheet').hidden=true;
+ else if((b.id==='cash'||b.id==='uSend')&&b.getAttribute('href')==='#')e.preventDefault();
+});
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')$('#sheet').hidden=true});
+document.addEventListener('input',update);
+addEventListener('hashchange',load);
+load();
+}
+</script>
+</body>
+</html>
