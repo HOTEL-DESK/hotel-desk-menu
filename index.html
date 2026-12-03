@@ -113,6 +113,10 @@ function inflateRaw(src){
  }while(!last);
  return out;
 }
+// Names of the standard items (C = Cafe app, H = Hotel Desk); the QR carries only their id and price.
+const DEF={"C":{"tea":["டீ","Tea"],"coffee":["காபி","Coffee"],"milk":["பால்","Milk"],"boost":["பூஸ்ட்","Boost"],"idli":["இட்லி","Idli (2)"],"dosa":["தோசை","Dosa"],"pongal":["பொங்கல்","Pongal"],"poori":["பூரி","Poori"],"vada":["வடை","Vada"],"bonda":["போண்டா","Bonda"],"bajji":["பஜ்ஜி","Bajji"],"biscuit":["பிஸ்கட்","Biscuit"]},"H":{"idli":["இட்லி","Idli (2)"],"dosa":["தோசை","Plain dosa"],"mdosa":["மசாலா தோசை","Masala dosa"],"pongal":["பொங்கல்","Ven pongal"],"vada":["வடை","Medu vada"],"poori":["பூரி","Poori masala"],"parotta":["பரோட்டா","Parotta"],"meals":["சாப்பாடு","Full meals"],"curd":["தயிர் சாதம்","Curd rice"],"lemon":["எலுமிச்சை சாதம்","Lemon rice"],"cbiry":["சிக்கன் பிரியாணி","Chicken biryani"],"mbiry":["மட்டன் பிரியாணி","Mutton biryani"],"ebiry":["முட்டை பிரியாணி","Egg biryani"],"tea":["டீ","Tea"],"coffee":["பில்டர் காபி","Filter coffee"],"buttermilk":["மோர்","Buttermilk"]}};
+function b64(s){const T='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_',out=[];let v=0,b=0;for(const ch of s){const i=T.indexOf(ch);if(i<0)continue;v=((v<<6)|i)&0xffff;b+=6;if(b>=8){b-=8;out.push((v>>b)&255)}}return out}
+function tamil(b){let s='';for(let i=0;i<b.length;i++)s+=String.fromCharCode(b[i]<128?b[i]:0x0B80+b[i]-128);return s}
 function utf8(b){let s='';for(let i=0;i<b.length;i++)s+='%'+(b[i]<16?'0':'')+b[i].toString(16);return decodeURIComponent(s)}
 async function inflate(u8){return utf8(inflateRaw(u8))}
 function fail(t){$('#where').textContent='';$('#list').innerHTML=`<p class="msg">${esc(t)}</p>`;$('#form').hidden=true;$('#bar').hidden=true;$('#band').hidden=true}
@@ -120,8 +124,13 @@ function fail(t){$('#where').textContent='';$('#list').innerHTML=`<p class="msg"
 async function load(){
  const h=decodeURIComponent(location.hash.slice(1));
  if(h.startsWith('m-')){fail('This QR code is old. Please ask the shop for the new QR.');return}
- if(!h.startsWith('q-')){fail('Scan the QR code at the shop to see the menu.');return}
- try{
+ if(!h.startsWith('q-')&&!h.startsWith('r-')){fail('Scan the QR code at the shop to see the menu.');return}
+ if(h.startsWith('r-')){
+  try{
+   const a=JSON.parse(tamil(inflateRaw(b64(h.slice(2))))),cafe=!!a[3],dict=DEF[cafe?'C':'H']||{},cats=a[5]||[];
+   D={phone:String(a[0]),table:String(a[1]),shop:String(a[2]),cafe,upi:String(a[4]||''),items:(a[6]||[]).map(r=>{const k=dict[r[0]]||[String(r[0]),String(r[0])];return{id:String(r[0]),price:+r[1]||0,cat:String(cats[r[2]]||''),ta:String(r.length>3?r[3]:k[0]),en:String(r.length>4?r[4]:k[1])}})};
+  }catch(e){fail('This QR code could not be read. Please ask the shop.');return}
+ }else try{
   const a=JSON.parse(await inflate(b32(h.slice(2))));
   D={phone:String(a[0]),table:String(a[1]),shop:String(a[2]),cafe:!!a[3],items:(a[4]||[]).map(r=>({id:String(r[0]),ta:String(r[1]),en:String(r[2]),price:+r[3]||0,cat:String(r[4]||'')})),upi:String(a[5]||'')};
  }catch(e){fail('This QR code could not be read. Please ask the shop.');return}
