@@ -71,21 +71,22 @@ input:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px soli
 </main>
 <div class="bar" id="bar" hidden><div class="in">
   <div class="tot"><b id="tot">₹0</b><span id="cnt">0 items</span></div>
-  <button class="pay cash" id="later" type="button" aria-disabled="true">Pay later</button>
-  <button class="pay upi" id="upi" type="button" aria-disabled="true">Pay now · UPI</button>
+  <button class="pay cash" id="later" type="button" aria-disabled="true">Cash</button>
+  <button class="pay upi" id="upi" type="button" aria-disabled="true">UPI</button>
 </div></div>
 <div class="sheet" id="sheet" hidden><div class="box">
   <h3 id="sTitle">Your order</h3>
+  <div id="sent" hidden><p class="big" id="sentTxt">Sending your order…</p><div class="amt" id="ono" style="font-size:64px"></div><p class="big">Your order number · உங்கள் ஆர்டர் எண்</p></div>
   <div class="amt" id="uAmt">₹0</div>
   <div id="upiBox">
     <div class="step"><i>1</i><span id="uTxt">Pay with GPay, PhonePe or Paytm</span></div>
     <a class="pay upi wide" id="uPay" href="#">Pay now</a>
   </div>
-  <div class="step"><i id="sendNo">1</i><span>Send the order to the shop</span></div>
-  <a class="pay upi wide" id="uSend" href="#">Send order on WhatsApp</a>
-  <p class="big" id="laterTxt">Pay at the counter after you get your food — cash or UPI.</p>
-  <p class="big">Or show this code at the counter:</p>
-  <div id="oqr"></div>
+  <div id="waBox"><div class="step"><i id="sendNo">1</i><span>Send the order to the shop</span></div>
+  <a class="pay upi wide" id="uSend" href="#">Send order on WhatsApp</a></div>
+  <p class="big" id="laterTxt">Pay cash at the counter. Collect your food when your number is called.</p>
+  <div id="qrBox"><p class="big">Or show this code at the counter:</p>
+  <div id="oqr"></div></div>
   <button class="ghost" type="button" id="uClose">Back to menu</button>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -137,7 +138,7 @@ async function load(){
  if(h.startsWith('r-')){
   try{
    const a=JSON.parse(tamil(inflateRaw(b64(h.slice(2))))),cafe=!!a[3],dict=DEF[cafe?'C':'H']||{},cats=a[5]||[];
-   D={phone:String(a[0]),table:String(a[1]),shop:String(a[2]),cafe,upi:String(a[4]||''),items:(a[6]||[]).map(r=>{const k=dict[r[0]]||[String(r[0]),String(r[0])];return{id:String(r[0]),price:+r[1]||0,cat:String(cats[r[2]]||''),ta:String(r.length>3?r[3]:k[0]),en:String(r.length>4?r[4]:k[1])}})};
+   D={phone:String(a[0]),table:String(a[1]),shop:String(a[2]),cafe,upi:String(a[4]||''),topic:String(a[7]||'').replace(/[^a-z0-9]/g,''),items:(a[6]||[]).map(r=>{const k=dict[r[0]]||[String(r[0]),String(r[0])];return{id:String(r[0]),price:+r[1]||0,cat:String(cats[r[2]]||''),ta:String(r.length>3?r[3]:k[0]),en:String(r.length>4?r[4]:k[1])}})};
   }catch(e){fail('This QR code could not be read. Please ask the shop.');return}
  }else try{
   const a=JSON.parse(await inflate(b32(h.slice(2))));
@@ -154,7 +155,7 @@ async function load(){
  $('#form').hidden=false;$('#bar').hidden=false;$('#band').hidden=false;
  update();
 }
-let OID='';
+let OID='',ONO='';
 function newOid(){const c='abcdefghijkmnpqrstuvwxyz23456789';let s='';for(let i=0;i<6;i++)s+=c[Math.floor(Math.random()*c.length)];return s}
 function order(pay){
  let total=0,count=0;const lines=[],codes=[];
@@ -163,28 +164,37 @@ function order(pay){
  if(table==='0'&&!D.cafe){const n=parseInt($('#tbl').value,10);table=n>0?String(n):''}
  const name=clean($('#cname').value),phone=table==='P'?clean($('#cphone').value):'',addr=table==='P'?clean($('#addr').value):'';
  const where=table==='P'?(addr?'Parcel – delivery':'Parcel – pickup'):(table==='0'?'Counter':'Table '+table);
- const payLine=pay==='UPI'?'Payment: UPI (paid now)':'Payment: after food (cash or UPI)';
- const code=`HD1|${table}|${codes.join(',')}|${name}|${phone}|${addr}|${pay}|${OID}`;
+ const payLine=pay==='UPI'?'Payment: UPI (paid now)':'Payment: Cash at counter';
+ const code=`HD1|${table}|${codes.join(',')}|${name}|${phone}|${addr}|${pay}|${OID}|${ONO}`;
  const msg=[code,`New order – ${D.shop}`,where,...lines,`Total ${rs(total)}`,payLine,name?'Name: '+name:'',phone?'Phone: '+phone:'',addr?'Address: '+addr:''].filter(Boolean).join('\n');
  return{total,count,table,code,ok:codes.length>0&&table!=='',wa:`https://wa.me/${encodeURIComponent(D.phone)}?text=${encodeURIComponent(msg)}`};
 }
 function update(){
  if(!D)return;
  D.items.forEach((m,i)=>{const q=qty[i]||0,b=$('#q'+i);if(!b)return;b.hidden=!q;b.textContent=q;$('#d'+i).hidden=!q;$('#t'+i).classList.toggle('on',q>0)});
- const o=order('Later');
+ const o=order('Cash');
  $('#tot').textContent=rs(o.total);$('#cnt').textContent=o.count+(o.count===1?' item':' items');
  $('#chips').innerHTML=D.items.map((m,i)=>qty[i]?`<span class="chip">${qty[i]} × ${esc(m.en)}</span>`:'').join('');
  $('#later').setAttribute('aria-disabled',o.ok?'false':'true');
  $('#upi').setAttribute('aria-disabled',o.ok?'false':'true');
- $('#later').textContent=o.count&&o.table===''?'Table no.?':'Pay later';
+ $('#later').textContent=o.count&&o.table===''?'Table no.?':'Cash';
+}
+function send(code,tries){
+ fetch('https://ntfy.sh/'+D.topic,{method:'POST',body:code})
+  .then(r=>{if(!r.ok)throw new Error(r.status);$('#sentTxt').textContent='✓ Order sent to the shop';})
+  .catch(()=>{if(tries<2){setTimeout(()=>send(code,tries+1),1500);return}
+   $('#sentTxt').textContent='Could not send (no internet?). Use WhatsApp or show the code below:';$('#waBox').hidden=false;$('#qrBox').hidden=false});
 }
 function openSheet(pay){
- OID=newOid();
+ OID=newOid();ONO=String(100+Math.floor(Math.random()*900));
  const o=order(pay);if(!o.ok)return;
+ const online=!!D.topic;
+ $('#sent').hidden=!online;$('#ono').textContent=ONO;$('#waBox').hidden=online;$('#qrBox').hidden=online;
+ if(online){$('#sentTxt').textContent='Sending your order…';send(o.code,0)}
  $('#uAmt').textContent=rs(o.total);
  $('#uSend').href=o.wa;
  const upi=pay==='UPI';
- $('#sTitle').textContent=upi?'Pay now by UPI':'Your order';
+ $('#sTitle').textContent=upi?'Pay by UPI':'Pay cash at the counter';
  $('#upiBox').hidden=!upi;$('#laterTxt').hidden=upi;$('#sendNo').textContent=upi?'2':'1';
  if(upi){if(D.upi){$('#uPay').hidden=false;$('#uPay').href=`upi://pay?pa=${encodeURIComponent(D.upi)}&pn=${encodeURIComponent(D.shop)}&am=${o.total}&cu=INR&tn=${encodeURIComponent('Order '+OID)}`;$('#uTxt').textContent='Pay with GPay, PhonePe or Paytm to '+D.upi}
   else{$('#uPay').hidden=true;$('#uTxt').textContent='Scan the shop’s UPI QR at the counter and pay'}}
@@ -197,7 +207,7 @@ document.addEventListener('click',e=>{
  if(b.dataset.a!==undefined){qty[b.dataset.a]=(qty[b.dataset.a]||0)+1;update()}
  else if(b.dataset.d!==undefined){qty[b.dataset.d]=Math.max(0,(qty[b.dataset.d]||0)-1);update()}
  else if(b.id==='upi')openSheet('UPI');
- else if(b.id==='later')openSheet('Later');
+ else if(b.id==='later')openSheet('Cash');
  else if(b.id==='uClose'||e.target.id==='sheet')$('#sheet').hidden=true;
  else if(b.id==='uSend'&&b.getAttribute('href')==='#')e.preventDefault();
 });
