@@ -37,7 +37,10 @@ input,textarea{font:inherit;font-size:16px;width:100%;padding:9px 11px;min-heigh
 input:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--tile);box-shadow:0 -2px 10px #0002;padding:12px max(5vw,16px) calc(12px + env(safe-area-inset-bottom))}
 .bar .in{max-width:640px;margin:0 auto;display:flex;align-items:center;gap:10px}
-.tot{margin-right:auto;line-height:1.1}.tot b{font-size:34px;font-weight:800;display:block;white-space:nowrap}.tot span{font-weight:600}
+.tot{margin-right:auto;line-height:1.1;min-width:0}
+@media(max-width:420px){.pay{min-width:0;padding:0 14px;font-size:16px}.tot b{font-size:28px}}
+#oqr{display:flex;justify-content:center;margin:10px auto;padding:10px;background:#fff;border-radius:12px;width:max-content}
+.big{font-size:15px;color:var(--mut);margin-top:4px}.tot b{font-size:34px;font-weight:800;display:block;white-space:nowrap}.tot span{font-weight:600}
 .pay{display:inline-grid;place-items:center;min-height:56px;min-width:96px;padding:0 18px;border-radius:99px;font-weight:800;font-size:19px;text-decoration:none;white-space:nowrap;border:0;cursor:pointer;font-family:inherit}
 .cash{background:var(--band);color:var(--ink)}.upi{background:var(--upi);color:#fff}
 .pay[aria-disabled=true]{opacity:.35;pointer-events:none}
@@ -68,18 +71,24 @@ input:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px soli
 </main>
 <div class="bar" id="bar" hidden><div class="in">
   <div class="tot"><b id="tot">₹0</b><span id="cnt">0 items</span></div>
-  <a class="pay cash" id="cash" href="#" aria-disabled="true">Cash</a>
-  <button class="pay upi" id="upi" type="button" aria-disabled="true">UPI</button>
+  <button class="pay cash" id="later" type="button" aria-disabled="true">Pay later</button>
+  <button class="pay upi" id="upi" type="button" aria-disabled="true">Pay now · UPI</button>
 </div></div>
 <div class="sheet" id="sheet" hidden><div class="box">
-  <h3>Pay by UPI</h3>
+  <h3 id="sTitle">Your order</h3>
   <div class="amt" id="uAmt">₹0</div>
-  <div class="step"><i>1</i><span id="uTxt">Pay with GPay, PhonePe or Paytm</span></div>
-  <a class="pay upi wide" id="uPay" href="#">Pay now</a>
-  <div class="step"><i>2</i><span>After paying, send the order to the shop</span></div>
-  <a class="pay cash wide" id="uSend" href="#">Send order on WhatsApp</a>
+  <div id="upiBox">
+    <div class="step"><i>1</i><span id="uTxt">Pay with GPay, PhonePe or Paytm</span></div>
+    <a class="pay upi wide" id="uPay" href="#">Pay now</a>
+  </div>
+  <div class="step"><i id="sendNo">1</i><span>Send the order to the shop</span></div>
+  <a class="pay upi wide" id="uSend" href="#">Send order on WhatsApp</a>
+  <p class="big" id="laterTxt">Pay at the counter after you get your food — cash or UPI.</p>
+  <p class="big">Or show this code at the counter:</p>
+  <div id="oqr"></div>
   <button class="ghost" type="button" id="uClose">Back to menu</button>
 </div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -145,6 +154,8 @@ async function load(){
  $('#form').hidden=false;$('#bar').hidden=false;$('#band').hidden=false;
  update();
 }
+let OID='';
+function newOid(){const c='abcdefghijkmnpqrstuvwxyz23456789';let s='';for(let i=0;i<6;i++)s+=c[Math.floor(Math.random()*c.length)];return s}
 function order(pay){
  let total=0,count=0;const lines=[],codes=[];
  D.items.forEach((m,i)=>{const q=qty[i]||0;if(q>0){total+=q*m.price;count+=q;lines.push(`${q} x ${m.en} (${m.ta})  ${rs(q*m.price)}`);codes.push(m.id+'*'+q)}});
@@ -152,35 +163,43 @@ function order(pay){
  if(table==='0'&&!D.cafe){const n=parseInt($('#tbl').value,10);table=n>0?String(n):''}
  const name=clean($('#cname').value),phone=table==='P'?clean($('#cphone').value):'',addr=table==='P'?clean($('#addr').value):'';
  const where=table==='P'?(addr?'Parcel – delivery':'Parcel – pickup'):(table==='0'?'Counter':'Table '+table);
- const payLine=pay==='UPI'?'Payment: UPI (paid now)':'Payment: Cash at counter';
- const msg=[`New order – ${D.shop}`,where,...lines,`Total ${rs(total)}`,payLine,name?'Name: '+name:'',phone?'Phone: '+phone:'',addr?'Address: '+addr:'',`HD1|${table}|${codes.join(',')}|${name}|${phone}|${addr}|${pay}`].filter(Boolean).join('\n');
- return{total,count,table,ok:codes.length>0&&table!=='',wa:`https://wa.me/${encodeURIComponent(D.phone)}?text=${encodeURIComponent(msg)}`};
+ const payLine=pay==='UPI'?'Payment: UPI (paid now)':'Payment: after food (cash or UPI)';
+ const code=`HD1|${table}|${codes.join(',')}|${name}|${phone}|${addr}|${pay}|${OID}`;
+ const msg=[code,`New order – ${D.shop}`,where,...lines,`Total ${rs(total)}`,payLine,name?'Name: '+name:'',phone?'Phone: '+phone:'',addr?'Address: '+addr:''].filter(Boolean).join('\n');
+ return{total,count,table,code,ok:codes.length>0&&table!=='',wa:`https://wa.me/${encodeURIComponent(D.phone)}?text=${encodeURIComponent(msg)}`};
 }
 function update(){
  if(!D)return;
  D.items.forEach((m,i)=>{const q=qty[i]||0,b=$('#q'+i);if(!b)return;b.hidden=!q;b.textContent=q;$('#d'+i).hidden=!q;$('#t'+i).classList.toggle('on',q>0)});
- const o=order('Cash');
+ const o=order('Later');
  $('#tot').textContent=rs(o.total);$('#cnt').textContent=o.count+(o.count===1?' item':' items');
  $('#chips').innerHTML=D.items.map((m,i)=>qty[i]?`<span class="chip">${qty[i]} × ${esc(m.en)}</span>`:'').join('');
- const c=$('#cash');c.href=o.ok?o.wa:'#';c.setAttribute('aria-disabled',o.ok?'false':'true');
+ $('#later').setAttribute('aria-disabled',o.ok?'false':'true');
  $('#upi').setAttribute('aria-disabled',o.ok?'false':'true');
- c.textContent=o.count&&o.table===''?'Table no.?':'Cash';
+ $('#later').textContent=o.count&&o.table===''?'Table no.?':'Pay later';
 }
-function openUpi(){
- const o=order('UPI');if(!o.ok)return;
+function openSheet(pay){
+ OID=newOid();
+ const o=order(pay);if(!o.ok)return;
  $('#uAmt').textContent=rs(o.total);
  $('#uSend').href=o.wa;
- if(D.upi){$('#uPay').hidden=false;$('#uPay').href=`upi://pay?pa=${encodeURIComponent(D.upi)}&pn=${encodeURIComponent(D.shop)}&am=${o.total}&cu=INR&tn=${encodeURIComponent('Order '+D.shop)}`;$('#uTxt').textContent='Pay with GPay, PhonePe or Paytm to '+D.upi}
- else{$('#uPay').hidden=true;$('#uTxt').textContent='Scan the shop’s UPI QR at the counter and pay'}
+ const upi=pay==='UPI';
+ $('#sTitle').textContent=upi?'Pay now by UPI':'Your order';
+ $('#upiBox').hidden=!upi;$('#laterTxt').hidden=upi;$('#sendNo').textContent=upi?'2':'1';
+ if(upi){if(D.upi){$('#uPay').hidden=false;$('#uPay').href=`upi://pay?pa=${encodeURIComponent(D.upi)}&pn=${encodeURIComponent(D.shop)}&am=${o.total}&cu=INR&tn=${encodeURIComponent('Order '+OID)}`;$('#uTxt').textContent='Pay with GPay, PhonePe or Paytm to '+D.upi}
+  else{$('#uPay').hidden=true;$('#uTxt').textContent='Scan the shop’s UPI QR at the counter and pay'}}
+ const q=$('#oqr');q.innerHTML='';
+ if(window.QRCode){try{new QRCode(q,{text:o.code,width:180,height:180,correctLevel:QRCode.CorrectLevel.L})}catch(e){q.hidden=true}}else q.hidden=true;
  $('#sheet').hidden=false;
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button,a');if(!b)return;
  if(b.dataset.a!==undefined){qty[b.dataset.a]=(qty[b.dataset.a]||0)+1;update()}
  else if(b.dataset.d!==undefined){qty[b.dataset.d]=Math.max(0,(qty[b.dataset.d]||0)-1);update()}
- else if(b.id==='upi')openUpi();
+ else if(b.id==='upi')openSheet('UPI');
+ else if(b.id==='later')openSheet('Later');
  else if(b.id==='uClose'||e.target.id==='sheet')$('#sheet').hidden=true;
- else if((b.id==='cash'||b.id==='uSend')&&b.getAttribute('href')==='#')e.preventDefault();
+ else if(b.id==='uSend'&&b.getAttribute('href')==='#')e.preventDefault();
 });
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')$('#sheet').hidden=true});
 document.addEventListener('input',update);
