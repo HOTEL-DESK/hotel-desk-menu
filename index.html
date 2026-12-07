@@ -25,6 +25,8 @@ h2{font-size:20px;margin:18px 0 8px}
 @media(min-width:560px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .tile{position:relative;border:1.5px solid var(--line);background:var(--tile);color:var(--ink);border-radius:16px;min-height:104px;padding:8px 6px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;box-shadow:0 1px 2px #0002}
 .tile.on{background:var(--sel);border:2px solid var(--accent)}
+.tile.off{opacity:.45;cursor:not-allowed;filter:grayscale(1)}
+.tile .so{margin-top:4px;font-size:12px;font-weight:800;color:#b3261e}
 .tile .ta{font-size:22px;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tile .en{font-size:14px;color:var(--mut)}
 .tile .pr{font-size:18px;font-weight:700;margin-top:2px}
@@ -45,7 +47,7 @@ input:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px soli
 .cash{background:var(--band);color:var(--ink)}.upi{background:var(--upi);color:#fff}
 .pay[aria-disabled=true]{opacity:.35;pointer-events:none}
 .sheet{position:fixed;inset:0;background:#0008;display:grid;place-items:end center;z-index:9}
-.sheet[hidden]{display:none}
+.sheet[hidden],.q[hidden]{display:none}
 .box{background:var(--bg);width:min(640px,100%);border-radius:20px 20px 0 0;padding:20px max(5vw,16px) calc(20px + env(safe-area-inset-bottom));text-align:center}
 .box h3{font-size:24px;margin:0 0 6px}
 .box .amt{font-size:40px;font-weight:800;line-height:1.1}
@@ -138,11 +140,11 @@ async function load(){
  if(h.startsWith('r-')){
   try{
    const a=JSON.parse(tamil(inflateRaw(b64(h.slice(2))))),cafe=!!a[3],dict=DEF[cafe?'C':'H']||{},cats=a[5]||[];
-   D={phone:String(a[0]),table:String(a[1]),shop:String(a[2]),cafe,upi:String(a[4]||''),topic:String(a[7]||'').replace(/[^a-z0-9]/g,''),items:(a[6]||[]).map(r=>{const k=dict[r[0]]||[String(r[0]),String(r[0])];return{id:String(r[0]),price:+r[1]||0,cat:String(cats[r[2]]||''),ta:String(r.length>3?r[3]:k[0]),en:String(r.length>4?r[4]:k[1])}})};
+   D={phone:String(a[0]),table:String(a[1]),shop:String(a[2]),cafe,upi:String(a[4]||''),topic:String(a[7]||'').replace(/[^a-z0-9]/g,''),closed:new Set((a[8]||[]).map(String)),items:(a[6]||[]).map(r=>{const k=dict[r[0]]||[String(r[0]),String(r[0])];return{id:String(r[0]),price:+r[1]||0,cat:String(cats[r[2]]||''),ta:String(r.length>3?r[3]:k[0]),en:String(r.length>4?r[4]:k[1])}})};
   }catch(e){fail('This QR code could not be read. Please ask the shop.');return}
  }else try{
   const a=JSON.parse(await inflate(b32(h.slice(2))));
-  D={phone:String(a[0]),table:String(a[1]),shop:String(a[2]),cafe:!!a[3],items:(a[4]||[]).map(r=>({id:String(r[0]),ta:String(r[1]),en:String(r[2]),price:+r[3]||0,cat:String(r[4]||'')})),upi:String(a[5]||'')};
+  D={phone:String(a[0]),table:String(a[1]),shop:String(a[2]),cafe:!!a[3],items:(a[4]||[]).map(r=>({id:String(r[0]),ta:String(r[1]),en:String(r[2]),price:+r[3]||0,cat:String(r[4]||'')})),upi:String(a[5]||''),closed:new Set()};
  }catch(e){fail('This QR code could not be read. Please ask the shop.');return}
  qty={};
  $('#shop').textContent=D.shop;document.title=D.shop+' · Menu';
@@ -151,15 +153,32 @@ async function load(){
  $('#tableBox').hidden=!(t==='0'&&!D.cafe);
  $('#addrBox').hidden=t!=='P';
  const cats=[...new Set(D.items.map(i=>i.cat))];
- $('#list').innerHTML=D.items.length?cats.map(c=>`${c?`<h2>${esc(c)}</h2>`:''}<div class="grid">`+D.items.map((m,i)=>m.cat!==c?'':`<div style="position:relative"><button type="button" class="tile" id="t${i}" data-a="${i}" aria-label="Add ${esc(m.en)}"><span class="ta">${esc(m.ta)}</span><span class="en">${esc(m.en)}</span><span class="pr">${rs(m.price)}</span></button><span class="q" id="q${i}" hidden></span><button type="button" class="minus" id="d${i}" data-d="${i}" aria-label="Remove one ${esc(m.en)}" hidden>−</button></div>`).join('')+'</div>').join(''):'<p class="msg">No items on the menu right now.</p>';
+ $('#list').innerHTML=D.items.length?cats.map(c=>`${c?`<h2>${esc(c)}</h2>`:''}<div class="grid">`+D.items.map((m,i)=>m.cat!==c?'':`<div style="position:relative"><button type="button" class="tile" id="t${i}" data-a="${i}" aria-label="Add ${esc(m.en)}"><span class="ta">${esc(m.ta)}</span><span class="en">${esc(m.en)}</span><span class="pr">${rs(m.price)}</span><span class="so" id="s${i}" hidden>முடிந்தது · Sold out</span></button><span class="q" id="q${i}" hidden></span><button type="button" class="minus" id="d${i}" data-d="${i}" aria-label="Remove one ${esc(m.en)}" hidden>−</button></div>`).join('')+'</div>').join(''):'<p class="msg">No items on the menu right now.</p>';
  $('#form').hidden=false;$('#bar').hidden=false;$('#band').hidden=false;
+ markClosed();
  update();
+ liveClosed();
 }
+// Items the shop has switched OFF show as "Sold out". The shop app sends the list to its private channel (topic-m).
+function markClosed(){
+ D.items.forEach((m,i)=>{const off=D.closed.has(m.id),t=$('#t'+i);if(!t)return;
+  t.classList.toggle('off',off);t.setAttribute('aria-disabled',off?'true':'false');$('#s'+i).hidden=!off;
+  if(off)qty[i]=0});
+}
+function liveClosed(){
+ if(!D.topic)return;
+ fetch('https://ntfy.sh/'+D.topic+'-m/json?poll=1&since=12h',{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{
+  let last=null;t.split('\n').forEach(l=>{try{const j=JSON.parse(l);if(j.event==='message'&&String(j.message||'').startsWith('HDM|'))last=j.message}catch(e){}});
+  if(last===null)return;
+  D.closed=new Set(last.slice(4).split(',').filter(Boolean));markClosed();update();
+ }).catch(()=>{});
+}
+setInterval(()=>{if(D&&D.items&&!document.hidden)liveClosed()},60000);
 let OID='',ONO='';
 function newOid(){const c='abcdefghijkmnpqrstuvwxyz23456789';let s='';for(let i=0;i<6;i++)s+=c[Math.floor(Math.random()*c.length)];return s}
 function order(pay){
  let total=0,count=0;const lines=[],codes=[];
- D.items.forEach((m,i)=>{const q=qty[i]||0;if(q>0){total+=q*m.price;count+=q;lines.push(`${q} x ${m.en} (${m.ta})  ${rs(q*m.price)}`);codes.push(m.id+'*'+q)}});
+ D.items.forEach((m,i)=>{const q=D.closed&&D.closed.has(m.id)?0:(qty[i]||0);if(q>0){total+=q*m.price;count+=q;lines.push(`${q} x ${m.en} (${m.ta})  ${rs(q*m.price)}`);codes.push(m.id+'*'+q)}});
  let table=D.table;
  if(table==='0'&&!D.cafe){const n=parseInt($('#tbl').value,10);table=n>0?String(n):''}
  const name=clean($('#cname').value),phone=table==='P'?clean($('#cphone').value):'',addr=table==='P'?clean($('#addr').value):'';
@@ -204,7 +223,7 @@ function openSheet(pay){
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button,a');if(!b)return;
- if(b.dataset.a!==undefined){qty[b.dataset.a]=(qty[b.dataset.a]||0)+1;update()}
+ if(b.dataset.a!==undefined){if(b.classList.contains('off'))return;qty[b.dataset.a]=(qty[b.dataset.a]||0)+1;update()}
  else if(b.dataset.d!==undefined){qty[b.dataset.d]=Math.max(0,(qty[b.dataset.d]||0)-1);update()}
  else if(b.id==='upi')openSheet('UPI');
  else if(b.id==='later')openSheet('Cash');
