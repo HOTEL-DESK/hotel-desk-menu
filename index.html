@@ -26,6 +26,8 @@ h2{font-size:20px;margin:18px 0 8px}
 .tile{position:relative;border:1.5px solid var(--line);background:var(--tile);color:var(--ink);border-radius:16px;min-height:104px;padding:8px 6px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;box-shadow:0 1px 2px #0002}
 .tile.on{background:var(--sel);border:2px solid var(--accent)}
 .tile.off{opacity:.45;cursor:not-allowed;filter:grayscale(1)}
+.tile.sp{border:2px solid #c98a00}
+h2.sp{color:#8a5a00}
 .tile .so{margin-top:4px;font-size:12px;font-weight:800;color:#b3261e}
 .tile .ta{font-size:22px;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tile .en{font-size:14px;color:var(--mut)}
@@ -152,12 +154,31 @@ async function load(){
  $('#where').textContent=t==='P'?'Parcel order':(t==='0'?(D.cafe?'Order at the counter':'Order from your table'):'Table '+t);
  $('#tableBox').hidden=!(t==='0'&&!D.cafe);
  $('#addrBox').hidden=t!=='P';
- const cats=[...new Set(D.items.map(i=>i.cat))];
- $('#list').innerHTML=D.items.length?cats.map(c=>`${c?`<h2>${esc(c)}</h2>`:''}<div class="grid">`+D.items.map((m,i)=>m.cat!==c?'':`<div style="position:relative"><button type="button" class="tile" id="t${i}" data-a="${i}" aria-label="Add ${esc(m.en)}"><span class="ta">${esc(m.ta)}</span><span class="en">${esc(m.en)}</span><span class="pr">${rs(m.price)}</span><span class="so" id="s${i}" hidden>முடிந்தது · Sold out</span></button><span class="q" id="q${i}" hidden></span><button type="button" class="minus" id="d${i}" data-d="${i}" aria-label="Remove one ${esc(m.en)}" hidden>−</button></div>`).join('')+'</div>').join(''):'<p class="msg">No items on the menu right now.</p>';
+ renderList();
  $('#form').hidden=false;$('#bar').hidden=false;$('#band').hidden=false;
+ liveClosed();
+}
+// Draws the menu: today's specials first (sent live by the shop app), then each category.
+function renderList(){
+ const tile=(m,i)=>`<div style="position:relative"><button type="button" class="tile${m.sp?' sp':''}" id="t${i}" data-a="${i}" aria-label="Add ${esc(m.en)}"><span class="ta">${esc(m.ta)}</span><span class="en">${esc(m.en)}</span><span class="pr">${rs(m.price)}</span><span class="so" id="s${i}" hidden>முடிந்தது · Sold out</span></button><span class="q" id="q${i}" hidden></span><button type="button" class="minus" id="d${i}" data-d="${i}" aria-label="Remove one ${esc(m.en)}" hidden>−</button></div>`;
+ const show=D.items.map((m,i)=>[m,i]).filter(([m])=>!m.extra||m.sp);
+ const cats=[...new Set(show.filter(([m])=>!m.sp).map(([m])=>m.cat))];
+ const sp=show.filter(([m])=>m.sp);
+ $('#list').innerHTML=show.length?(sp.length?`<h2 class="sp">★ இன்றைய ஸ்பெஷல் · Today's special</h2><div class="grid">${sp.map(([m,i])=>tile(m,i)).join('')}</div>`:'')+cats.map(c=>`${c?`<h2>${esc(c)}</h2>`:''}<div class="grid">`+show.map(([m,i])=>m.sp||m.cat!==c?'':tile(m,i)).join('')+'</div>').join(''):'<p class="msg">No items on the menu right now.</p>';
  markClosed();
  update();
- liveClosed();
+}
+// Today's special from the shop app (HDS|yyyy-mm-dd|[[id,price,ta,en],...]); only shown on that date.
+function applySpecials(msg){
+ const p=msg.split('|'),n=new Date(),today=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');
+ let list=[];try{list=p[1]===today?JSON.parse(p.slice(2).join('|')):[]}catch(e){list=[]}
+ const key=JSON.stringify(list);if(key===D.spKey)return false;D.spKey=key;
+ const ids=new Set();
+ list.forEach(r=>{if(!Array.isArray(r))return;const id=String(r[0]);ids.add(id);let m=D.items.find(x=>x.id===id);
+  if(!m){m={id,cat:'',extra:true};D.items.push(m)}
+  m.price=+r[1]||m.price||0;m.ta=String(r[2]||m.ta||id);m.en=String(r[3]||m.en||id)});
+ D.items.forEach((m,i)=>{m.sp=ids.has(m.id);if(m.extra&&!m.sp)qty[i]=0});
+ return true;
 }
 // Items the shop has switched OFF show as "Sold out". The shop app sends the list to its private channel (topic-m).
 function markClosed(){
@@ -168,7 +189,8 @@ function markClosed(){
 function liveClosed(){
  if(!D.topic)return;
  fetch('https://ntfy.sh/'+D.topic+'-m/json?poll=1&since=12h',{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{
-  let last=null;t.split('\n').forEach(l=>{try{const j=JSON.parse(l);if(j.event==='message'&&String(j.message||'').startsWith('HDM|'))last=j.message}catch(e){}});
+  let last=null,sp=null;t.split('\n').forEach(l=>{try{const j=JSON.parse(l);const s=String(j.message||'');if(j.event==='message'&&s.startsWith('HDM|'))last=s;if(j.event==='message'&&s.startsWith('HDS|'))sp=s}catch(e){}});
+  if(sp!==null&&applySpecials(sp))renderList();
   if(last===null)return;
   D.closed=new Set(last.slice(4).split(',').filter(Boolean));markClosed();update();
  }).catch(()=>{});
