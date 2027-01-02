@@ -69,8 +69,9 @@ input:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px soli
   <div class="chips" id="chips"></div>
   <div id="form" hidden>
     <div id="tableBox" hidden><label for="tbl">Your table number</label><input id="tbl" type="number" inputmode="numeric" min="1" max="40"></div>
+    <p class="note" id="noPhone" hidden>🔒 உங்கள் phone எண் தேவையில்லை · No phone number needed. Your order goes straight to the kitchen.</p>
     <label for="cname">Your name (optional)</label><input id="cname" maxlength="40" autocomplete="name">
-    <div id="addrBox" hidden><label for="cphone">Your phone</label><input id="cphone" type="tel" maxlength="15" autocomplete="tel"><label for="addr">Delivery address (leave empty to pick up)</label><textarea id="addr" rows="2" maxlength="160"></textarea></div>
+    <div id="addrBox" hidden><label for="cphone">Your phone (only for delivery)</label><input id="cphone" type="tel" maxlength="15" autocomplete="tel"><label for="addr">Delivery address (leave empty to pick up)</label><textarea id="addr" rows="2" maxlength="160"></textarea></div>
   </div>
 </main>
 <div class="bar" id="bar" hidden><div class="in">
@@ -86,11 +87,11 @@ input:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px soli
     <div class="step"><i>1</i><span id="uTxt">Pay with GPay, PhonePe or Paytm</span></div>
     <a class="pay upi wide" id="uPay" href="#">Pay now</a>
   </div>
-  <div id="waBox"><div class="step"><i id="sendNo">1</i><span>Send the order to the shop</span></div>
-  <a class="pay upi wide" id="uSend" href="#">Send order on WhatsApp</a></div>
   <p class="big" id="laterTxt">Pay cash at the counter. Collect your food when your number is called.</p>
-  <div id="qrBox"><p class="big">Or show this code at the counter:</p>
+  <div id="qrBox"><div class="step"><i id="sendNo">1</i><span>Show this code at the counter · இந்த code-ஐ counter-ல் காட்டுங்கள்</span></div>
   <div id="oqr"></div></div>
+  <div id="waBox"><p class="note">Or, if you like:</p>
+  <a class="pay cash wide" id="uSend" href="#">Send order on WhatsApp</a></div>
   <button class="ghost" type="button" id="uClose">Back to menu</button>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -154,6 +155,7 @@ async function load(){
  $('#where').textContent=t==='P'?'Parcel order':(t==='0'?(D.cafe?'Order at the counter':'Order from your table'):'Table '+t);
  $('#tableBox').hidden=!(t==='0'&&!D.cafe);
  $('#addrBox').hidden=t!=='P';
+ $('#noPhone').hidden=!D.topic||t==='P';
  renderList();
  $('#form').hidden=false;$('#bar').hidden=false;$('#band').hidden=false;
  liveClosed();
@@ -224,7 +226,7 @@ function send(code,tries){
  fetch('https://ntfy.sh/'+D.topic,{method:'POST',body:code})
   .then(r=>{if(!r.ok)throw new Error(r.status);$('#sentTxt').textContent='✓ Order sent to the shop';})
   .catch(()=>{if(tries<2){setTimeout(()=>send(code,tries+1),1500);return}
-   $('#sentTxt').textContent='Could not send (no internet?). Use WhatsApp or show the code below:';$('#waBox').hidden=false;$('#qrBox').hidden=false});
+   $('#sentTxt').textContent='Could not send (no internet?). Show the code below at the counter:';$('#waBox').hidden=false;$('#qrBox').hidden=false});
 }
 function openSheet(pay){
  OID=newOid();ONO=String(100+Math.floor(Math.random()*900));
